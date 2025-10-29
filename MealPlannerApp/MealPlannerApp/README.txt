@@ -1,0 +1,1 @@
+MealPlanner App - SwiftUI Prototype\nOpen in Xcode (File > Open > select this folder). iOS 17+.
