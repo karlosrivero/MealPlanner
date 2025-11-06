@@ -23,25 +23,115 @@ enum PlanPeriod: String, CaseIterable, Identifiable, Codable {
     var id: String { rawValue }
 }
 
+// NUEVO: Estilos de cocina internacional
+enum CuisineStyle: String, CaseIterable, Codable, Identifiable {
+    case latinoamericana = "Latinoamericana"
+    case italiana = "Italiana"
+    case coreana = "Coreana"
+    case japonesa = "Japonesa"
+    case tailandesa = "Tailandesa"
+    case china = "China"
+    case mediterranea = "Mediterránea"
+    case arabe = "Árabe"
+    case india = "India"
+    case fusion = "Fusión"
+    
+    var id: String { rawValue }
+    var description: String { rawValue }
+    var emoji: String {
+        switch self {
+        case .latinoamericana: return "🌮"
+        case .italiana: return "🍝"
+        case .coreana: return "🍜"
+        case .japonesa: return "🍱"
+        case .tailandesa: return "🍛"
+        case .china: return "🥢"
+        case .mediterranea: return "🫒"
+        case .arabe: return "🧆"
+        case .india: return "🍛"
+        case .fusion: return "🌍"
+        }
+    }
+}
+
+// NUEVO: Estructura para ingredientes faltantes
+struct MissingIngredient: Identifiable, Codable {
+    let id: UUID = UUID()
+    var name: String
+    var category: IngredientCategory
+    var neededFor: [String] // Nombres de recetas que lo necesitan
+    var quantity: String? // Cantidad sugerida (opcional)
+}
+
+// NUEVO: Lista de compras
+struct ShoppingList: Codable {
+    var items: [MissingIngredient]
+    var generatedDate: Date
+    var cuisineStyle: CuisineStyle
+    
+    static var empty: ShoppingList {
+        ShoppingList(items: [], generatedDate: Date(), cuisineStyle: .latinoamericana)
+    }
+    
+    func exportText() -> String {
+        var out: [String] = []
+        out.append("📝 Lista de Compras - \(cuisineStyle.description)")
+        out.append("Generada: \(generatedDate.formatted(date: .abbreviated, time: .omitted))")
+        out.append("")
+        
+        let grouped = Dictionary(grouping: items, by: { $0.category })
+        
+        for category in IngredientCategory.allCases {
+            if let items = grouped[category], !items.isEmpty {
+                out.append("[\(category.rawValue.uppercased())]")
+                for item in items {
+                    let qty = item.quantity ?? ""
+                    let recipes = item.neededFor.joined(separator: ", ")
+                    out.append("  ☐ \(item.name) \(qty)")
+                    out.append("     Para: \(recipes)")
+                }
+                out.append("")
+            }
+        }
+        
+        return out.joined(separator: "\n")
+    }
+}
+
 struct MealPlan: Codable {
     var period: PlanPeriod
     var recipes: [Recipe]
-    static func empty(period: PlanPeriod) -> MealPlan { MealPlan(period: period, recipes: []) }
+    var cuisineStyle: CuisineStyle
+    var shoppingList: ShoppingList
+    
+    static func empty(period: PlanPeriod, style: CuisineStyle = .latinoamericana) -> MealPlan {
+        MealPlan(period: period, recipes: [], cuisineStyle: style, shoppingList: .empty)
+    }
 
     func exportText(prefs: UserPreferences) -> String {
         var out: [String] = []
-        out.append("# Plan \(period.rawValue.capitalized)")
+        out.append("# Plan \(period.rawValue.capitalized) - \(cuisineStyle.emoji) \(cuisineStyle.description)")
         out.append("Región: \(prefs.region.rawValue)  |  Tiempo máx: \(prefs.maxMinutes) min")
         out.append("Restricciones: \(prefs.restrictions.description)")
         out.append("Repeticiones: \(prefs.repeatPolicy.description)")
         out.append("")
+        
         for (i,r) in recipes.enumerated() {
             out.append("\(i+1). \(r.title) \(r.isFavorite ? "★" : "")")
             out.append("   • Tiempo: \(r.cookTime) min")
             out.append("   • Ingredientes: \(r.ingredients.joined(separator: ", "))")
+            if !r.missingIngredients.isEmpty {
+                out.append("   ⚠️ Faltan: \(r.missingIngredients.joined(separator: ", "))")
+            }
             out.append("   • Pasos: \(r.steps.joined(separator: " → "))")
             out.append("")
         }
+        
+        if !shoppingList.items.isEmpty {
+            out.append("---")
+            out.append(shoppingList.exportText())
+        }
+        
         return out.joined(separator: "\n")
     }
 }
@@ -53,8 +143,17 @@ struct Recipe: Identifiable, Codable, Hashable {
     var steps: [String]
     var cookTime: Int
     var regionTag: Region
+    var cuisineStyle: CuisineStyle
+    var missingIngredients: [String] = [] // Ingredientes que el usuario no tiene
     var isFavorite: Bool = false
     var isDone: Bool = false
+    var difficulty: Difficulty = .easy
+    
+    enum Difficulty: String, Codable {
+        case easy = "Fácil"
+        case medium = "Media"
+        case hard = "Difícil"
+    }
 }
 
 enum Region: String, CaseIterable, Codable, Identifiable {
@@ -109,8 +208,17 @@ struct UserPreferences: Codable {
     var recipesCount: Int
     var restrictions: Restrictions
     var repeatPolicy: RepeatPolicy
+    var cuisineStyle: CuisineStyle // NUEVO: Estilo de cocina preferido
 
     static var `default`: UserPreferences {
-        UserPreferences(region: .argentina, maxMinutes: 40, period: .weekly, recipesCount: 12, restrictions: .none, repeatPolicy: .noRepeat)
+        UserPreferences(
+            region: .argentina,
+            maxMinutes: 40,
+            period: .weekly,
+            recipesCount: 12,
+            restrictions: .none,
+            repeatPolicy: .noRepeat,
+            cuisineStyle: .latinoamericana
+        )
     }
 }

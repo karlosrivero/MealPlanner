@@ -4,6 +4,23 @@ struct PreferencesView: View {
     @EnvironmentObject var app: AppState
     var body: some View {
         Form {
+            // NUEVO: Selector de Estilo de Cocina
+            Section("Estilo de Cocina") {
+                Picker("Estilo", selection: $app.prefs.cuisineStyle) {
+                    ForEach(CuisineStyle.allCases) { style in
+                        HStack {
+                            Text(style.emoji)
+                            Text(style.description)
+                        }.tag(style)
+                    }
+                }
+                .pickerStyle(.menu)
+                
+                Text("Elige el estilo de cocina para tus recetas. La app te dirá qué comprar.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            
             Section("Región / País") {
                 Picker("Región", selection: $app.prefs.region) {
                     ForEach(Region.allCases) { r in
@@ -13,6 +30,7 @@ struct PreferencesView: View {
                 Text("La app adapta sugerencias según región (arepas/plátano, milanesas/pastas, etc.).")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            
             Section("Tiempo y cantidad") {
                 Stepper("Tiempo máx: \(app.prefs.maxMinutes) min", value: $app.prefs.maxMinutes, in: 10...120, step: 5)
                 Picker("Período", selection: $app.prefs.period) {
@@ -22,6 +40,7 @@ struct PreferencesView: View {
                 }
                 Stepper("Cantidad de recetas: \(app.prefs.recipesCount)", value: $app.prefs.recipesCount, in: 3...60, step: 1)
             }
+            
             Section("Repeticiones") {
                 Picker("Política", selection: $app.prefs.repeatPolicy) {
                     ForEach(RepeatPolicy.allCases) { p in
@@ -29,12 +48,28 @@ struct PreferencesView: View {
                     }
                 }
             }
+            
             Section("Alergias / Restricciones") {
                 RestrictionToggles(value: $app.prefs.restrictions)
             }
-            Section { Button("Generar nuevo plan") { app.regeneratePlan() } }
+            
+            Section {
+                Button {
+                    app.regeneratePlan()
+                } label: {
+                    HStack {
+                        Spacer()
+                        Image(systemName: "arrow.clockwise")
+                        Text("Generar nuevo plan")
+                        Spacer()
+                    }
+                }
+            }
         }
         .navigationTitle("Preferencias")
+        .onChange(of: app.prefs.cuisineStyle) { _, _ in
+            app.regeneratePlan()
+        }
     }
 }
 
